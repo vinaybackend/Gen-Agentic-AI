@@ -1,7 +1,8 @@
 package vinay.studyBot.payload;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record Usage(
         @JsonProperty("prompt_token")
         int promptTokens,

@@ -27,32 +27,38 @@ public class OpenAiClientImpl implements AiClient {
         this.httpClient= HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
-
-
-
-
     @Override
     public ChatResponse chat(List<Message> message) {
 
         try {
+            ChatRequest chatRequest = createChatRequest(message);
 
-            ChatRequest chatRequest=createChatRequest(message);
-            String json=serialize(chatRequest);
-            HttpRequest request =createHttpRequest(json);
-           HttpResponse<String> response= sendHttpRequest(request);
-           validateResponse(response);
+            String json = serialize(chatRequest);
 
-           return deSerialize(response.body());
+            HttpRequest request = createHttpRequest(json);
 
-        }catch (Exception e){
+            HttpResponse<String> response = sendHttpRequest(request);
 
+            validateResponse(response);
+
+            return deSerialize(response.body());
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            throw new RuntimeException("AI request interrupted", e);
+
+        } catch (Exception e) {
+
+            throw new RuntimeException(
+                    "Failed to communicate with AI: " + e.getMessage(), e
+            );
         }
-        return null;
     }
 
     private ChatResponse deSerialize(String body) {
         return this.objectMapper.readValue(body,ChatResponse.class);
-
 
     }
 
@@ -73,7 +79,7 @@ public class OpenAiClientImpl implements AiClient {
     private HttpRequest createHttpRequest(String json) {
 
         return HttpRequest.newBuilder().uri(URI.create(AppConstants.API_URL)).timeout(Duration.ofSeconds(30))
-                .header("Authentication-Info","Bearer" +this.apiKey)
+                .header("Authentication","Bearer" +this.apiKey)
                 .header("content-type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json)).build();
     }

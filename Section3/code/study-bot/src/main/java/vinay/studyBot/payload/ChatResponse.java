@@ -1,9 +1,11 @@
 package vinay.studyBot.payload;
 
-import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.util.List;
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ChatResponse(
-        int id,
+        String id,
         String model,
         List<Choice> choices,
         Usage usage
