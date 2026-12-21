@@ -48,12 +48,6 @@ public class App
             ChatResponse chatResponse = aiClient.chat(messages);
             Choice firstChoice = chatResponse.choices().getFirst();
 //            var CharRequest=new ChatRequest("gpt-4o-mini", List.of(new Message("user","Hello")));
-
-
-
-
-
-
             System.out.println("StudyBot: " + firstChoice.message().content());
         }
 
