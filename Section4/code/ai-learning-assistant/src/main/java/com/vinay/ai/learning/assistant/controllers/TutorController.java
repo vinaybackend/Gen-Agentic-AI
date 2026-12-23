@@ -1,15 +1,18 @@
 package com.vinay.ai.learning.assistant.controllers;
 
 import com.vinay.ai.learning.assistant.dto.request.AiRequest;
+import com.vinay.ai.learning.assistant.dto.request.QuizRequest;
+import com.vinay.ai.learning.assistant.dto.request.StudyPlanRequest;
 import com.vinay.ai.learning.assistant.dto.response.AiResponse;
+import com.vinay.ai.learning.assistant.dto.response.QuizResponse;
+import com.vinay.ai.learning.assistant.dto.response.StudyPlan;
 import com.vinay.ai.learning.assistant.service.TutorService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 
 @RestController
 @RequestMapping("/api/v1/tutor")
@@ -23,5 +26,25 @@ public class TutorController {
 
         return ResponseEntity.ok(tutorService.askFromAi(aiRequest));
 
+    }
+
+    @PostMapping("/ask/stream")
+    public Flux<String> askFromAiStreaming(@RequestBody @Valid AiRequest aiRequest){
+       return tutorService.askFromAiStreaming(aiRequest);
+    }
+
+
+    @PostMapping("/study-plan")
+    public ResponseEntity<StudyPlan> studyPlan(@RequestBody @Valid StudyPlanRequest studyPlanRequest){
+
+        var studyPlan = tutorService.prepareStudyPlan(studyPlanRequest);
+
+        return ResponseEntity.ok(studyPlan);
+    }
+
+    @PostMapping("/quiz")
+    public ResponseEntity<QuizResponse> askQuiz(@RequestBody @Valid QuizRequest quizRequest){
+        var quizResponse = tutorService.askQuiz(quizRequest);
+        return ResponseEntity.ok(quizResponse);
     }
 }

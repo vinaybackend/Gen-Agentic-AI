@@ -1,21 +1,23 @@
 package com.vinay.ai.learning.assistant.service.Impl;
 
 import com.vinay.ai.learning.assistant.dto.request.AiRequest;
+import com.vinay.ai.learning.assistant.dto.request.QuizRequest;
+import com.vinay.ai.learning.assistant.dto.request.StudyPlanRequest;
 import com.vinay.ai.learning.assistant.dto.response.AiResponse;
-import com.vinay.ai.learning.assistant.enums.ResponseLanguage;
-import com.vinay.ai.learning.assistant.enums.StudentLevel;
+import com.vinay.ai.learning.assistant.dto.response.QuizResponse;
+import com.vinay.ai.learning.assistant.dto.response.StudyPlan;
 import com.vinay.ai.learning.assistant.service.TutorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.template.st.StTemplateRenderer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
 import java.util.Map;
-
-import static java.awt.SystemColor.text;
-
 @Service
 @RequiredArgsConstructor
 public class TutorServiceImpl implements TutorService {
@@ -27,6 +29,13 @@ public class TutorServiceImpl implements TutorService {
 //    }
 
     private final ChatClient chatClient;
+
+    @Value("classpath:prompt/java-teacher-prompt.st")
+    private Resource userResource;
+    @Value("classpath:prompt/study-plan-prompt.st")
+    private Resource studyPlanResource;
+    @Value("classpath:prompt/quiz-generate-prompt.st")
+    private Resource quizResource;
 
     @Override
     public AiResponse askFromAi(AiRequest aiRequest) {
@@ -87,31 +96,43 @@ public class TutorServiceImpl implements TutorService {
 //        String prompt= promptTemplate.render();
 
 
-        // we can also used like
+        // we can also use like
 
-        PromptTemplate promptTemplate =PromptTemplate.builder()
-                .renderer(StTemplateRenderer.builder().startDelimiterToken('<').endDelimiterToken('>').build())
-                .template("""
-                        Explain <topic>
-                        
-                                     Student level <level>
-                       
-                                     Language <language>
-                      
-                                      Use practical example and code where appreciated
-                        """)
-                .variables(Map.of(
-                        "topic",topic,
-                        "level",level,
-                        "language",language
+//        PromptTemplate promptTemplate =PromptTemplate.builder()
+//                .renderer(StTemplateRenderer.builder().startDelimiterToken('<').endDelimiterToken('>').build())
+//                .template("""
+//                        Explain <topic>
+//
+//                                     Student level <level>
+//
+//                                     Language <language>
+//
+//                                      Use practical example and code where appreciated
+//                        """)
+//                .variables(Map.of(
+//                        "topic",topic,
+//                        "level",level,
+//                        "language",language
+//
+//                ))
+//                .build();
 
-                ))
-                .build();
-
-        String prompt = promptTemplate.render();
+// PromptTemplate promptTemplate =PromptTemplate.builder()
+//                .renderer(StTemplateRenderer.builder().startDelimiterToken('<').endDelimiterToken('>').build())
+//         .resource(userResource)
+//                .variables(Map.of(
+//                        "topic",topic,
+//                        "level",level,
+//                        "language",language
+//
+//                ))
+//                .build();
+//
+//        String prompt = promptTemplate.render();
 
         String response = chatClient.prompt()
-                .user(prompt)
+                .user(promptUserSpec -> promptUserSpec.text(userResource)
+                        .params(Map.of("topic",topic,"level",level,"language",language)))
 //                .user(aiRequest.question())
 //                system("act as 10 year experience in java teacher")
                 .options(ChatOptions.builder()
@@ -123,5 +144,41 @@ public class TutorServiceImpl implements TutorService {
         AiResponse aiResponse=new AiResponse(response);
         System.out.println(aiResponse);
         return aiResponse;
+    }
+
+    @Override
+    public StudyPlan prepareStudyPlan(StudyPlanRequest studyPlanRequest) {
+       return chatClient.prompt()
+                .user(user->user.text(studyPlanResource)
+                        .params(Map.of("days",studyPlanRequest.days(),"level",studyPlanRequest.level(),"topic",studyPlanRequest.topic())))
+                .call()
+                .entity(StudyPlan.class);
+
+    }
+
+    @Override
+    public QuizResponse askQuiz(QuizRequest quizRequest) {
+       return chatClient.prompt()
+                .user(user->user.text(quizResource)
+                        .params(Map.of("topic",quizRequest.topic(),"level",quizRequest.level(),"numberOfQuestions",quizRequest.numberOfQuestions(),"language",quizRequest.language())
+                        ))
+                .call()
+                .entity(QuizResponse.class);
+    }
+
+    @Override
+    public Flux<String> askFromAiStreaming(AiRequest aiRequest) {
+        Flux<String> content = chatClient.prompt()
+                .user(promptUserSpec -> promptUserSpec.text(userResource)
+                        .params(Map.of("topic", aiRequest.topic(), "level", aiRequest.level(), "language", aiRequest.language())))
+//                .user(aiRequest.question())
+//                system("act as 10 year experience in java teacher")
+                .options(ChatOptions.builder()
+                        .model("openai/gpt-oss-20b")
+                        .temperature(0.3))
+                .stream()
+                .content();
+        return content;
+
     }
 }
