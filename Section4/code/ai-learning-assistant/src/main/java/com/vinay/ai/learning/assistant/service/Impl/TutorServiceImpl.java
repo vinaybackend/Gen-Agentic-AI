@@ -4,22 +4,28 @@ import com.vinay.ai.learning.assistant.dto.request.AiRequest;
 import com.vinay.ai.learning.assistant.dto.request.QuizRequest;
 import com.vinay.ai.learning.assistant.dto.request.StudyPlanRequest;
 import com.vinay.ai.learning.assistant.dto.response.AiResponse;
+import com.vinay.ai.learning.assistant.dto.response.AiStreamEvent;
 import com.vinay.ai.learning.assistant.dto.response.QuizResponse;
 import com.vinay.ai.learning.assistant.dto.response.StudyPlan;
 import com.vinay.ai.learning.assistant.service.TutorService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.template.st.StTemplateRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.Map;
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class TutorServiceImpl implements TutorService {
 
 //    private final ChatModel chatModel;
@@ -130,9 +136,10 @@ public class TutorServiceImpl implements TutorService {
 //
 //        String prompt = promptTemplate.render();
 
-        String response = chatClient.prompt()
+//        String response = chatClient.prompt()
+        ChatResponse chatResponse = chatClient.prompt()
                 .user(promptUserSpec -> promptUserSpec.text(userResource)
-                        .params(Map.of("topic",topic,"level",level,"language",language)))
+                        .params(Map.of("topic", topic, "level", level, "language", language)))
 //                .user(aiRequest.question())
 //                system("act as 10 year experience in java teacher")
                 .options(ChatOptions.builder()
@@ -140,9 +147,16 @@ public class TutorServiceImpl implements TutorService {
                         .maxTokens(500)
                         .temperature(0.3))
                 .call()
-                .content();
-        AiResponse aiResponse=new AiResponse(response);
-        System.out.println(aiResponse);
+//                .content();
+                .chatResponse();
+//        we can also get the chat-response we call chat-response instead of content()
+        //process the response
+
+        Integer totalTokens = chatResponse.getMetadata().getUsage().getTotalTokens();
+        String generated_text = chatResponse.getResult().getOutput().getText();
+
+        AiResponse aiResponse=new AiResponse(generated_text);
+//        System.out.println(aiResponse);
         return aiResponse;
     }
 
@@ -167,8 +181,8 @@ public class TutorServiceImpl implements TutorService {
     }
 
     @Override
-    public Flux<String> askFromAiStreaming(AiRequest aiRequest) {
-        Flux<String> content = chatClient.prompt()
+    public Flux<ServerSentEvent<AiStreamEvent>> askFromAiStreaming(AiRequest aiRequest) {
+       return  chatClient.prompt()
                 .user(promptUserSpec -> promptUserSpec.text(userResource)
                         .params(Map.of("topic", aiRequest.topic(), "level", aiRequest.level(), "language", aiRequest.language())))
 //                .user(aiRequest.question())
@@ -177,8 +191,31 @@ public class TutorServiceImpl implements TutorService {
                         .model("openai/gpt-oss-20b")
                         .temperature(0.3))
                 .stream()
-                .content();
-        return content;
+                .content()
+                .map(chunk->
+                        ServerSentEvent.builder(new AiStreamEvent(
+                                "CONTENT",
+                                chunk
+                        )).event("content").build())
+                .concatWith(Mono.just(ServerSentEvent.builder(new AiStreamEvent(
+                        "DONE",
+                        null
+                )).event("done").build()))
+                 .onErrorResume(error->{
+                     return Mono.just(ServerSentEvent.builder(new AiStreamEvent(
+                             "ERROR",
+                             "unable to generate response"
+                     )).event("error").build());
+                 });
+//                doOnNext(chunk->
+//                        log.info("chunk is {} :",chunk))
+//                .doOnError(error->
+//                        log.info("error is:  {}",error))
+//                .doOnComplete(()->log.info("completed"))
+//                .concatWith(Mono.just("Done"))
+//                .onErrorResume(error->
+//                        Flux.just("[error]"));
+//        return content;
 
     }
 }

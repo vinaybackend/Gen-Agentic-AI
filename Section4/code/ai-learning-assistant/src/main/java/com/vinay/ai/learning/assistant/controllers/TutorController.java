@@ -4,6 +4,7 @@ import com.vinay.ai.learning.assistant.dto.request.AiRequest;
 import com.vinay.ai.learning.assistant.dto.request.QuizRequest;
 import com.vinay.ai.learning.assistant.dto.request.StudyPlanRequest;
 import com.vinay.ai.learning.assistant.dto.response.AiResponse;
+import com.vinay.ai.learning.assistant.dto.response.AiStreamEvent;
 import com.vinay.ai.learning.assistant.dto.response.QuizResponse;
 import com.vinay.ai.learning.assistant.dto.response.StudyPlan;
 import com.vinay.ai.learning.assistant.service.TutorService;
@@ -11,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
@@ -28,8 +30,8 @@ public class TutorController {
 
     }
 
-    @PostMapping("/ask/stream")
-    public Flux<String> askFromAiStreaming(@RequestBody @Valid AiRequest aiRequest){
+    @PostMapping(value = "/ask/stream",produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<AiStreamEvent>> askFromAiStreaming(@RequestBody @Valid AiRequest aiRequest){
        return tutorService.askFromAiStreaming(aiRequest);
     }
 
