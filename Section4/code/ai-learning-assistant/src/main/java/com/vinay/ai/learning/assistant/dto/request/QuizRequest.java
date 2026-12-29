@@ -13,9 +13,9 @@ public record QuizRequest(
 
         @Min(value = 1, message = "At least 1 question is required")
         @Max(value = 30, message = "Maximum 20 questions are allowed")
-        int numberOfQuestions,
+        int questionCount,
 
-        @NotBlank(message = "Language is required")
-        String language
+        String goal
+
 ) {
 }

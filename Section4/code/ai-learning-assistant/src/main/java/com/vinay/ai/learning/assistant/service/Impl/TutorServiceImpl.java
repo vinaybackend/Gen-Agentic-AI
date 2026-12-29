@@ -11,10 +11,9 @@ import com.vinay.ai.learning.assistant.service.TutorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.chat.prompt.PromptTemplate;
-import org.springframework.ai.template.st.StTemplateRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.codec.ServerSentEvent;
@@ -36,12 +35,29 @@ public class TutorServiceImpl implements TutorService {
 
     private final ChatClient chatClient;
 
-    @Value("classpath:prompt/java-teacher-prompt.st")
+    @Value("classpath:prompt/trash/java-teacher-prompt.st")
     private Resource userResource;
-    @Value("classpath:prompt/study-plan-prompt.st")
+    @Value("classpath:prompt/trash/study-plan-prompt.st")
     private Resource studyPlanResource;
-    @Value("classpath:prompt/quiz-generate-prompt.st")
+    @Value("classpath:prompt/trash/quiz-generate-prompt.st")
     private Resource quizResource;
+
+    @Value("classpath:prompt/tutor-prompt.st")
+    private Resource tutorSystemMessage;
+
+    @Value("classpath:prompt/study-plan-system.st")
+    private Resource studyPlanSystemMessage;
+
+    @Value("classpath:prompt/study-plan-user.st")
+    private Resource studyPlanUser;
+
+
+    @Value("classpath:prompt/quiz-generator-system.st")
+    private Resource quizSystem;
+
+    @Value("classpath:prompt/quiz-generator-user.st")
+    private Resource quizUser;
+
 
     @Override
     public AiResponse askFromAi(AiRequest aiRequest) {
@@ -69,8 +85,8 @@ public class TutorServiceImpl implements TutorService {
 //                .maxTokens(500)
 //                .temperature(0.3);
 
-        String topic = aiRequest.topic();
-        String language = aiRequest.language();
+        String message = aiRequest.message();
+        String technology = aiRequest.technology();
         String level = aiRequest.level();
 
         // we have to build proper prompt
@@ -78,24 +94,24 @@ public class TutorServiceImpl implements TutorService {
 //        String prompt= """
 //                Explain %s,
 //                student level %s,
-//                response in %s this language,
+//                response in %s this technology,
 //                Explain using example and code
-//                """.formatted(topic,level,language);
+//                """.formatted(message,level,technology);
 
         //using prompt templete
 
 //        PromptTemplate promptTemplate = PromptTemplate.builder()
 //                .template("""
-//                        Explain {topic}.
+//                        Explain {message}.
 //
 //                                  Student level :{level}.
-//                                  Language :{language}
+//                                  Language :{technology}
 //                                  Use practical example and code where appreciated
 //                        """)
 //                .variables(Map.of(
-//                        "topic",topic,
+//                        "message",message,
 //                        "level",level,
-//                        "language",language
+//                        "technology",technology
 //
 //                ))
 //                .build();
@@ -107,18 +123,18 @@ public class TutorServiceImpl implements TutorService {
 //        PromptTemplate promptTemplate =PromptTemplate.builder()
 //                .renderer(StTemplateRenderer.builder().startDelimiterToken('<').endDelimiterToken('>').build())
 //                .template("""
-//                        Explain <topic>
+//                        Explain <message>
 //
 //                                     Student level <level>
 //
-//                                     Language <language>
+//                                     Language <technology>
 //
 //                                      Use practical example and code where appreciated
 //                        """)
 //                .variables(Map.of(
-//                        "topic",topic,
+//                        "message",message,
 //                        "level",level,
-//                        "language",language
+//                        "technology",technology
 //
 //                ))
 //                .build();
@@ -127,9 +143,9 @@ public class TutorServiceImpl implements TutorService {
 //                .renderer(StTemplateRenderer.builder().startDelimiterToken('<').endDelimiterToken('>').build())
 //         .resource(userResource)
 //                .variables(Map.of(
-//                        "topic",topic,
+//                        "message",message,
 //                        "level",level,
-//                        "language",language
+//                        "technology",technology
 //
 //                ))
 //                .build();
@@ -138,13 +154,16 @@ public class TutorServiceImpl implements TutorService {
 
 //        String response = chatClient.prompt()
         ChatResponse chatResponse = chatClient.prompt()
-                .user(promptUserSpec -> promptUserSpec.text(userResource)
-                        .params(Map.of("topic", topic, "level", level, "language", language)))
+                .system(promptSystemSpec -> promptSystemSpec.text(tutorSystemMessage)
+                        .param("level",level)
+                        .param("technology",technology))
+                .user(user->user.text(message))
+                .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID,aiRequest.conversationId()))
 //                .user(aiRequest.question())
 //                system("act as 10 year experience in java teacher")
                 .options(ChatOptions.builder()
                         .model("openai/gpt-oss-20b")
-                        .maxTokens(500)
+                        .maxTokens(1000)
                         .temperature(0.3))
                 .call()
 //                .content();
@@ -163,8 +182,14 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public StudyPlan prepareStudyPlan(StudyPlanRequest studyPlanRequest) {
        return chatClient.prompt()
-                .user(user->user.text(studyPlanResource)
-                        .params(Map.of("days",studyPlanRequest.days(),"level",studyPlanRequest.level(),"topic",studyPlanRequest.topic())))
+               .system(system->system.text(studyPlanSystemMessage)
+                       .param("level",studyPlanRequest.level())
+                       .param("technology",studyPlanRequest.technology()))
+                .user(user->user.text(studyPlanUser)
+                        .param("topic",studyPlanRequest.topic())
+                        .param("goal",studyPlanRequest.goal())
+                        .param("duration",studyPlanRequest.duration())
+                        .param("dailyStudyTime",studyPlanRequest.dailyStudyTime()))
                 .call()
                 .entity(StudyPlan.class);
 
@@ -173,9 +198,12 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public QuizResponse askQuiz(QuizRequest quizRequest) {
        return chatClient.prompt()
-                .user(user->user.text(quizResource)
-                        .params(Map.of("topic",quizRequest.topic(),"level",quizRequest.level(),"numberOfQuestions",quizRequest.numberOfQuestions(),"language",quizRequest.language())
-                        ))
+               .system(system->system.text(quizSystem)
+                       .param("level",quizRequest.level())
+                       .param("goal",quizRequest.goal()))
+                .user(user->user.text(quizUser)
+                        .param("topic",quizRequest.topic())
+                        .param("questionCount",quizRequest.questionCount()))
                 .call()
                 .entity(QuizResponse.class);
     }
@@ -183,8 +211,11 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public Flux<ServerSentEvent<AiStreamEvent>> askFromAiStreaming(AiRequest aiRequest) {
        return  chatClient.prompt()
-                .user(promptUserSpec -> promptUserSpec.text(userResource)
-                        .params(Map.of("topic", aiRequest.topic(), "level", aiRequest.level(), "language", aiRequest.language())))
+               .system(promptSystemSpec -> promptSystemSpec.text(tutorSystemMessage)
+                       .param("level",aiRequest.level())
+                       .param("technology",aiRequest.technology()))
+               .user(user->user.text(aiRequest.message()))
+               .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID,aiRequest.conversationId()))
 //                .user(aiRequest.question())
 //                system("act as 10 year experience in java teacher")
                 .options(ChatOptions.builder()

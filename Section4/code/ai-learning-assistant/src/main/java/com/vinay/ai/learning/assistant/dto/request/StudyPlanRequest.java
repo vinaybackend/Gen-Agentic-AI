@@ -9,8 +9,10 @@ public record StudyPlanRequest(
         @NotBlank
         String level,
         @Max(30)
-        int days
-
+        int duration,
+        String technology,
+        String goal,
+        String dailyStudyTime
 
 ) {
 }
