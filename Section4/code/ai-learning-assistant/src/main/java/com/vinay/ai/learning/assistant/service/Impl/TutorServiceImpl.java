@@ -190,6 +190,7 @@ public class TutorServiceImpl implements TutorService {
                         .param("goal",studyPlanRequest.goal())
                         .param("duration",studyPlanRequest.duration())
                         .param("dailyStudyTime",studyPlanRequest.dailyStudyTime()))
+               .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID,studyPlanRequest.conversationId()))
                 .call()
                 .entity(StudyPlan.class);
 
@@ -204,6 +205,7 @@ public class TutorServiceImpl implements TutorService {
                 .user(user->user.text(quizUser)
                         .param("topic",quizRequest.topic())
                         .param("questionCount",quizRequest.questionCount()))
+               .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID,quizRequest.conversationId()))
                 .call()
                 .entity(QuizResponse.class);
     }

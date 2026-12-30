@@ -12,7 +12,8 @@ public record StudyPlanRequest(
         int duration,
         String technology,
         String goal,
-        String dailyStudyTime
+        String dailyStudyTime,
+        String conversationId
 
 ) {
 }

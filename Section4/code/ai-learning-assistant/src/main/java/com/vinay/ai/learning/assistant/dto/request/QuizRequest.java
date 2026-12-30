@@ -15,7 +15,8 @@ public record QuizRequest(
         @Max(value = 30, message = "Maximum 20 questions are allowed")
         int questionCount,
 
-        String goal
+        String goal,
+        String conversationId
 
 ) {
 }
